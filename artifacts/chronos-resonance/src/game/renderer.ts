@@ -10,12 +10,111 @@ export interface Camera {
 
 export function updateCamera(camera: Camera, player: Player, canvasW: number, canvasH: number, levelW: number) {
   const targetX = player.x + player.width / 2 - canvasW / 2;
-  const targetY = player.y + player.height / 2 - canvasH / 2;
-  camera.x += (targetX - camera.x) * 0.1;
-  camera.y += (targetY - camera.y) * 0.1;
+  camera.x += (targetX - camera.x) * 0.12;
+  camera.y = 0;
   camera.x = Math.max(0, Math.min(camera.x, levelW - canvasW));
-  camera.y = Math.max(0, Math.min(camera.y, 0));
 }
+
+const PIXEL = 4;
+
+function px(v: number) { return Math.floor(v) * PIXEL; }
+function pxr(v: number, p: number) { return Math.floor(v / p) * p; }
+
+function fillPixelRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h));
+}
+
+function pixelText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left') {
+  ctx.imageSmoothingEnabled = false;
+  ctx.font = `bold ${size}px "Share Tech Mono", monospace`;
+  ctx.textAlign = align;
+  ctx.fillStyle = color;
+  ctx.fillText(text, Math.floor(x), Math.floor(y));
+}
+
+function pixelLine(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, color: string, thick = 2) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = thick;
+  ctx.beginPath();
+  ctx.moveTo(Math.floor(x1), Math.floor(y1));
+  ctx.lineTo(Math.floor(x2), Math.floor(y2));
+  ctx.stroke();
+}
+
+function drawPixelSprite(ctx: CanvasRenderingContext2D, sprite: number[][], x: number, y: number, colors: string[], scale = 4) {
+  for (let row = 0; row < sprite.length; row++) {
+    for (let col = 0; col < sprite[row].length; col++) {
+      const c = sprite[row][col];
+      if (c === 0) continue;
+      ctx.fillStyle = colors[c - 1];
+      ctx.fillRect(Math.floor(x + col * scale), Math.floor(y + row * scale), scale, scale);
+    }
+  }
+}
+
+const PLAYER_SPRITE_RIGHT = [
+  [0,1,1,1,1,0],
+  [1,2,2,2,2,1],
+  [1,2,3,2,3,1],
+  [0,1,2,2,1,0],
+  [0,1,1,1,1,0],
+  [1,1,0,0,1,1],
+  [1,0,0,0,0,1],
+];
+const PLAYER_SPRITE_LEFT = [
+  [0,1,1,1,1,0],
+  [1,2,2,2,2,1],
+  [1,3,2,3,2,1],
+  [0,1,2,2,1,0],
+  [0,1,1,1,1,0],
+  [1,1,0,0,1,1],
+  [1,0,0,0,0,1],
+];
+const PLAYER_COLORS = ['#00ffff', '#005588', '#ffffff'];
+const PLAYER_FLOW_COLORS = ['#ffff00', '#aa6600', '#ffffff'];
+
+const DRONE_SPRITE = [
+  [0,1,1,1,0],
+  [1,2,1,2,1],
+  [1,1,3,1,1],
+  [0,1,1,1,0],
+  [0,0,1,0,0],
+];
+const DRONE_COLORS = ['#ff00cc', '#880066', '#ffaaff'];
+const DRONE_HIT_COLORS = ['#ffffff', '#aaaaaa', '#ffffff'];
+
+const BLADE_SPRITE = [
+  [0,1,1,1,0],
+  [1,2,2,2,1],
+  [1,2,3,2,1],
+  [1,2,2,2,1],
+  [0,1,1,0,0],
+  [0,1,0,0,0],
+];
+const BLADE_COLORS = ['#0088ff', '#003366', '#ff3333'];
+const BLADE_HIT_COLORS = ['#ffffff', '#aaaaaa', '#ffffff'];
+
+const BOSS_SPRITE = [
+  [0,1,1,1,1,1,0],
+  [1,2,2,2,2,2,1],
+  [1,2,3,2,3,2,1],
+  [1,2,2,2,2,2,1],
+  [1,2,2,2,2,2,1],
+  [1,2,3,3,3,2,1],
+  [0,1,2,2,2,1,0],
+  [0,1,1,1,1,1,0],
+  [0,1,0,0,0,1,0],
+];
+const BOSS_COLORS = ['#ff6600', '#882200', '#ffff00'];
+const BOSS_HIT_COLORS = ['#ffffff', '#aaaaaa', '#ffffff'];
+
+const SHARD_SPRITE = [
+  [0,1,0],
+  [1,2,1],
+  [0,1,0],
+];
+const SHARD_COLORS = ['#00ffff', '#ffffff'];
 
 export function renderGame(
   ctx: CanvasRenderingContext2D,
@@ -29,367 +128,213 @@ export function renderGame(
   frame: number,
   flowState: boolean
 ) {
+  ctx.imageSmoothingEnabled = false;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
 
-  ctx.fillStyle = '#0a0a1a';
-  ctx.fillRect(0, 0, W, H);
+  fillPixelRect(ctx, 0, 0, W, H, '#0a0a1a');
 
-  renderCityBackground(ctx, W, H, camera, frame);
-  renderGrid(ctx, W, H, camera, frame);
+  renderPixelBackground(ctx, W, H, camera, frame);
 
   ctx.save();
-  ctx.translate(-camera.x, -camera.y);
+  ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+  ctx.imageSmoothingEnabled = false;
 
-  renderPlatforms(ctx, level, frame);
-  renderShards(ctx, shards, frame);
-  renderEnemies(ctx, enemies, frame, beat);
-  renderPlayer(ctx, player, frame, flowState, beat);
-  renderGrapple(ctx, player, camera);
+  renderPlatformsPixel(ctx, level, frame);
+  renderShardsPixel(ctx, shards, frame);
+  renderEnemiesPixel(ctx, enemies, frame, beat);
+  renderPlayerPixel(ctx, player, frame, flowState);
 
   ctx.restore();
 }
 
-function renderCityBackground(ctx: CanvasRenderingContext2D, W: number, H: number, camera: Camera, frame: number) {
-  const parallax = camera.x * 0.15;
-  const buildings = [
-    { x: 0, h: 300, w: 80 },
-    { x: 100, h: 220, w: 60 },
-    { x: 180, h: 350, w: 100 },
-    { x: 300, h: 180, w: 50 },
-    { x: 370, h: 400, w: 90 },
-    { x: 480, h: 260, w: 70 },
-    { x: 580, h: 320, w: 80 },
-    { x: 700, h: 200, w: 60 },
-    { x: 780, h: 380, w: 110 },
-    { x: 920, h: 240, w: 65 },
-    { x: 1010, h: 340, w: 85 },
+function renderPixelBackground(ctx: CanvasRenderingContext2D, W: number, H: number, camera: Camera, frame: number) {
+  const parallax = Math.floor(camera.x * 0.2);
+  const buildingDefs = [
+    { w: 40, h: 120 }, { w: 28, h: 80 }, { w: 56, h: 160 }, { w: 24, h: 60 },
+    { w: 48, h: 180 }, { w: 32, h: 100 }, { w: 60, h: 200 }, { w: 36, h: 90 },
+    { w: 44, h: 140 }, { w: 52, h: 170 }, { w: 28, h: 75 }, { w: 64, h: 190 },
+    { w: 40, h: 110 }, { w: 36, h: 130 }, { w: 48, h: 155 },
   ];
 
-  ctx.save();
-  for (const b of buildings) {
-    const bx = ((b.x - parallax) % (W + 200) + W + 200) % (W + 200) - 100;
+  let bx = 0;
+  for (let i = 0; i < buildingDefs.length; i++) {
+    const b = buildingDefs[i];
+    const x = ((bx - parallax) % (W + 200) + W + 200) % (W + 200) - 60;
     const by = H - b.h;
-    const grad = ctx.createLinearGradient(bx, by, bx + b.w, by + b.h);
-    grad.addColorStop(0, '#0f0f2a');
-    grad.addColorStop(1, '#080820');
-    ctx.fillStyle = grad;
-    ctx.fillRect(bx, by, b.w, b.h);
-    ctx.strokeStyle = 'rgba(0, 200, 255, 0.08)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx, by, b.w, b.h);
+    fillPixelRect(ctx, Math.floor(x / 4) * 4, Math.floor(by / 4) * 4, Math.ceil(b.w / 4) * 4, Math.ceil(b.h / 4) * 4, '#0f0f28');
 
-    for (let wy = by + 20; wy < by + b.h - 20; wy += 30) {
-      for (let wx = bx + 10; wx < bx + b.w - 10; wx += 20) {
-        if (Math.sin(wx * 0.3 + wy * 0.7 + frame * 0.01) > 0.5) {
-          ctx.fillStyle = 'rgba(255, 220, 100, 0.3)';
-          ctx.fillRect(wx, wy, 8, 12);
+    for (let wy = by + 8; wy < by + b.h - 8; wy += 16) {
+      for (let wx = x + 4; wx < x + b.w - 4; wx += 12) {
+        const lit = Math.floor(Math.sin(wx * 0.5 + wy * 1.2 + frame * 0.008) * 1.5) > 0;
+        if (lit) {
+          fillPixelRect(ctx, Math.floor(wx / 4) * 4, Math.floor(wy / 4) * 4, 4, 8, 'rgba(255,210,80,0.35)');
         }
       }
     }
+
+    fillPixelRect(ctx, Math.floor(x / 4) * 4, Math.floor(by / 4) * 4, Math.ceil(b.w / 4) * 4, 2, '#1a1a4a');
+
+    bx += b.w + 4;
+    if (bx > W + 400) break;
   }
-  ctx.restore();
 
-  renderRain(ctx, W, H, frame, camera);
-}
-
-function renderRain(ctx: CanvasRenderingContext2D, W: number, H: number, frame: number, camera: Camera) {
-  ctx.save();
-  for (let i = 0; i < 60; i++) {
-    const seed = i * 137.5;
-    const x = ((seed * 1.7 + frame * 2 * 0.3 + camera.x * 0.05) % W);
-    const y = ((seed * 2.3 + frame * 4) % H);
-    const alpha = 0.1 + (Math.sin(seed) * 0.5 + 0.5) * 0.15;
-    ctx.strokeStyle = `rgba(0, 200, 255, ${alpha})`;
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - 2, y + 15);
-    ctx.stroke();
+  for (let i = 0; i < 40; i++) {
+    const seed = i * 97.3;
+    const rx = Math.floor(((seed * 1.9 + frame * 1.2) % (W + 20)) / 4) * 4;
+    const ry = Math.floor(((seed * 3.1 + frame * 2.4) % H) / 4) * 4;
+    if ((i + frame) % 3 === 0) {
+      fillPixelRect(ctx, rx, ry, 2, 8, 'rgba(0,200,255,0.12)');
+    }
   }
-  ctx.restore();
-}
 
-function renderGrid(ctx: CanvasRenderingContext2D, W: number, H: number, camera: Camera, frame: number) {
-  ctx.save();
-  ctx.strokeStyle = 'rgba(0, 100, 180, 0.04)';
+  ctx.strokeStyle = 'rgba(0,80,120,0.08)';
   ctx.lineWidth = 1;
-  const gs = 60;
-  const offsetX = camera.x % gs;
-  const offsetY = camera.y % gs;
-  for (let x = -offsetX; x < W; x += gs) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
-    ctx.stroke();
+  const gSize = 32;
+  const offX = Math.floor(camera.x * 0.05 / gSize) * gSize;
+  for (let gx = -offX % gSize; gx < W; gx += gSize) {
+    ctx.beginPath(); ctx.moveTo(Math.floor(gx), 0); ctx.lineTo(Math.floor(gx), H); ctx.stroke();
   }
-  for (let y = -offsetY; y < H; y += gs) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
-    ctx.stroke();
+  for (let gy = 0; gy < H; gy += gSize) {
+    ctx.beginPath(); ctx.moveTo(0, Math.floor(gy)); ctx.lineTo(W, Math.floor(gy)); ctx.stroke();
   }
-  ctx.restore();
 }
 
-function renderPlatforms(ctx: CanvasRenderingContext2D, level: Level, frame: number) {
+function renderPlatformsPixel(ctx: CanvasRenderingContext2D, level: Level, frame: number) {
   for (const plat of level.platforms) {
-    const grad = ctx.createLinearGradient(plat.x, plat.y, plat.x, plat.y + plat.height);
+    const color = plat.oneWay ? '#2a0a4a' : (plat.height > 30 ? '#111130' : '#141440');
+    fillPixelRect(ctx, plat.x, plat.y, plat.width, plat.height, color);
+
     if (plat.oneWay) {
-      grad.addColorStop(0, 'rgba(150, 50, 255, 0.7)');
-      grad.addColorStop(1, 'rgba(100, 0, 200, 0.3)');
-    } else if (plat.height > 30) {
-      grad.addColorStop(0, '#1a1a3a');
-      grad.addColorStop(1, '#0d0d20');
+      const edgeColor = '#aa44ff';
+      fillPixelRect(ctx, plat.x, plat.y, plat.width, 2, edgeColor);
+      for (let px = plat.x; px < plat.x + plat.width; px += 8) {
+        const lit = ((px / 8 + frame / 4) | 0) % 3 === 0;
+        if (lit) fillPixelRect(ctx, Math.floor(px / 4) * 4, plat.y, 4, 2, '#cc88ff');
+      }
+    } else if (plat.height <= 30) {
+      fillPixelRect(ctx, plat.x, plat.y, plat.width, 2, '#00ffff');
+      for (let px = plat.x; px < plat.x + plat.width; px += 8) {
+        fillPixelRect(ctx, Math.floor(px / 4) * 4 + 2, plat.y, 2, 2, '#005566');
+      }
+
+      fillPixelRect(ctx, plat.x, plat.y + 2, 2, plat.height - 2, '#00aaaa');
+      fillPixelRect(ctx, plat.x + plat.width - 2, plat.y + 2, 2, plat.height - 2, '#00aaaa');
+      fillPixelRect(ctx, plat.x, plat.y + plat.height - 2, plat.width, 2, '#003333');
     } else {
-      grad.addColorStop(0, '#1e1e40');
-      grad.addColorStop(1, '#14143a');
-    }
-    ctx.fillStyle = grad;
-    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-
-    const edgeColor = plat.oneWay ? 'rgba(150, 50, 255, 0.9)' : 'rgba(0, 200, 255, 0.5)';
-    ctx.strokeStyle = edgeColor;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
-
-    if (!plat.oneWay && plat.height <= 30) {
-      const glowIntensity = (Math.sin(frame * 0.03) * 0.5 + 0.5) * 0.3 + 0.1;
-      ctx.shadowColor = 'rgba(0, 200, 255, 0.8)';
-      ctx.shadowBlur = 8 * glowIntensity;
-      ctx.strokeStyle = `rgba(0, 200, 255, ${glowIntensity + 0.3})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(plat.x, plat.y);
-      ctx.lineTo(plat.x + plat.width, plat.y);
-      ctx.stroke();
-      ctx.shadowBlur = 0;
+      fillPixelRect(ctx, plat.x, plat.y, plat.width, 2, '#003344');
+      fillPixelRect(ctx, plat.x, plat.y, 2, plat.height, '#003344');
+      fillPixelRect(ctx, plat.x + plat.width - 2, plat.y, 2, plat.height, '#001122');
     }
   }
 }
 
-function renderShards(ctx: CanvasRenderingContext2D, shards: Shard[], frame: number) {
+function renderShardsPixel(ctx: CanvasRenderingContext2D, shards: Shard[], frame: number) {
   for (const shard of shards) {
     if (shard.collected) continue;
-    const pulse = Math.sin(frame * 0.08) * 0.4 + 0.6;
-    const size = 8 * pulse;
-    ctx.save();
-    ctx.translate(shard.x, shard.y);
-    ctx.rotate(frame * 0.04);
-    ctx.shadowColor = 'rgba(0, 255, 255, 0.9)';
-    ctx.shadowBlur = 15 * pulse;
-    ctx.fillStyle = `rgba(0, 255, 255, ${pulse})`;
-    ctx.beginPath();
-    ctx.moveTo(0, -size);
-    ctx.lineTo(size * 0.6, 0);
-    ctx.lineTo(0, size);
-    ctx.lineTo(-size * 0.6, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.restore();
+    const anim = Math.floor(frame / 8) % 2;
+    const scale = anim === 0 ? 4 : 3;
+    const ox = anim === 0 ? 0 : 2;
+    const oy = anim === 0 ? 0 : 2;
+    drawPixelSprite(ctx, SHARD_SPRITE, shard.x - 6 + ox, shard.y - 6 + oy, SHARD_COLORS, scale);
   }
 }
 
-function renderEnemies(ctx: CanvasRenderingContext2D, enemies: Enemy[], frame: number, beat: number) {
+function renderEnemiesPixel(ctx: CanvasRenderingContext2D, enemies: Enemy[], frame: number, beat: number) {
   for (const enemy of enemies) {
     if (!enemy.alive) continue;
-
     const flash = enemy.hitFlash > 0 && enemy.hitFlash % 2 === 0;
-    ctx.save();
 
     if (enemy.type === 'drone') {
-      const hover = Math.sin(frame * 0.06 + enemy.id) * 6;
-      const attackPulse = enemy.attackFrame > 0 ? 1.3 : 1;
-      const ex = enemy.x;
-      const ey = enemy.y + hover;
+      const hover = Math.sin(frame * 0.06 + enemy.id * 1.3) > 0 ? 0 : 4;
+      const colors = flash ? DRONE_HIT_COLORS : DRONE_COLORS;
+      drawPixelSprite(ctx, DRONE_SPRITE, enemy.x, enemy.y + hover, colors, 4);
 
-      ctx.shadowColor = flash ? '#ffffff' : 'rgba(255, 50, 200, 0.9)';
-      ctx.shadowBlur = 12 * attackPulse;
-
-      const grad = ctx.createRadialGradient(ex + enemy.width / 2, ey + enemy.height / 2, 2, ex + enemy.width / 2, ey + enemy.height / 2, enemy.width / 2);
-      grad.addColorStop(0, flash ? '#ffffff' : '#ff50cc');
-      grad.addColorStop(1, flash ? '#ffaaff' : '#aa0088');
-      ctx.fillStyle = grad;
-
-      ctx.beginPath();
-      ctx.ellipse(ex + enemy.width / 2, ey + enemy.height / 2, enemy.width / 2, enemy.height / 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = flash ? '#ffffff' : 'rgba(255, 0, 200, 0.9)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = 'rgba(255, 0, 100, 0.8)';
-      ctx.beginPath();
-      ctx.ellipse(ex + enemy.width / 2, ey + enemy.height / 2, 5, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
+      if (enemy.attackFrame > 0) {
+        fillPixelRect(ctx, enemy.x - 4, enemy.y + hover - 4, DRONE_SPRITE[0].length * 4 + 8, DRONE_SPRITE.length * 4 + 8, 'transparent');
+        ctx.strokeStyle = '#ff00cc';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(enemy.x - 4, enemy.y + hover - 4, DRONE_SPRITE[0].length * 4 + 8, DRONE_SPRITE.length * 4 + 8);
+      }
     } else if (enemy.type === 'blade') {
-      const attackPulse = enemy.attackFrame > 0 ? 1.5 : 1;
-      ctx.shadowColor = flash ? '#ffffff' : 'rgba(0, 200, 255, 0.8)';
-      ctx.shadowBlur = 10 * attackPulse;
-
-      ctx.fillStyle = flash ? '#ffffff' : '#0088cc';
-      ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
-
-      ctx.fillStyle = flash ? '#ffaaaa' : 'rgba(255, 50, 50, 0.9)';
-      ctx.fillRect(enemy.x + 6, enemy.y + 6, enemy.width - 12, enemy.height - 16);
-
-      ctx.strokeStyle = flash ? '#ffffff' : 'rgba(0, 200, 255, 0.9)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(enemy.x, enemy.y, enemy.width, enemy.height);
+      const colors = flash ? BLADE_HIT_COLORS : BLADE_COLORS;
+      const flipX = !enemy.facingRight;
+      if (flipX) {
+        ctx.save();
+        ctx.translate(enemy.x + BLADE_SPRITE[0].length * 4, 0);
+        ctx.scale(-1, 1);
+        drawPixelSprite(ctx, BLADE_SPRITE, 0, enemy.y, colors, 4);
+        ctx.restore();
+      } else {
+        drawPixelSprite(ctx, BLADE_SPRITE, enemy.x, enemy.y, colors, 4);
+      }
 
       if (enemy.lunging) {
-        ctx.strokeStyle = 'rgba(0, 255, 255, 0.7)';
-        ctx.lineWidth = 2;
-        const dirX = enemy.facingRight ? enemy.x + enemy.width : enemy.x;
-        for (let i = 0; i < 3; i++) {
-          ctx.beginPath();
-          ctx.moveTo(dirX, enemy.y + i * 10 + 5);
-          ctx.lineTo(dirX + (enemy.facingRight ? 20 : -20), enemy.y + i * 10 + 5);
-          ctx.stroke();
+        const lDir = enemy.facingRight ? 1 : -1;
+        for (let t = 0; t < 3; t++) {
+          fillPixelRect(ctx, enemy.x + lDir * (16 + t * 8), enemy.y + 4 + t * 6, 8, 4, '#00ccff');
         }
       }
-
     } else {
-      const beatPulseScale = 1 + (beat % 4 === 0 ? 0.05 : 0);
-      const bw = enemy.width * beatPulseScale;
-      const bh = enemy.height * beatPulseScale;
-      const bx = enemy.x - (bw - enemy.width) / 2;
-      const by = enemy.y - (bh - enemy.height) / 2;
+      const beatAnim = beat % 4 === 0 ? 4 : 0;
+      const colors = flash ? BOSS_HIT_COLORS : BOSS_COLORS;
+      drawPixelSprite(ctx, BOSS_SPRITE, enemy.x - beatAnim / 2, enemy.y - beatAnim / 2, colors, 5 + Math.floor(beatAnim / 4));
 
-      ctx.shadowColor = flash ? '#ffffff' : 'rgba(255, 100, 0, 0.9)';
-      ctx.shadowBlur = 20;
-
-      const grad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
-      grad.addColorStop(0, flash ? '#ffffff' : '#ff6600');
-      grad.addColorStop(0.5, flash ? '#ffcccc' : '#cc3300');
-      grad.addColorStop(1, flash ? '#ffffff' : '#880000');
-      ctx.fillStyle = grad;
-      ctx.fillRect(bx, by, bw, bh);
-
-      ctx.strokeStyle = 'rgba(255, 200, 0, 0.8)';
+      ctx.strokeStyle = '#ff6600';
       ctx.lineWidth = 2;
-      ctx.strokeRect(bx, by, bw, bh);
-
-      for (let i = 0; i < 3; i++) {
-        const eyeX = bx + bw * 0.25 + i * bw * 0.25;
-        const eyeY = by + bh * 0.3;
-        ctx.fillStyle = 'rgba(255, 255, 0, 0.9)';
-        ctx.beginPath();
-        ctx.arc(eyeX, eyeY, 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
+      ctx.strokeRect(enemy.x - 4, enemy.y - 20, enemy.width + 8, 8);
       const hpRatio = enemy.hp / enemy.maxHp;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-      ctx.fillRect(bx, by - 15, bw, 8);
-      ctx.fillStyle = `hsl(${hpRatio * 120}, 100%, 50%)`;
-      ctx.fillRect(bx, by - 15, bw * hpRatio, 8);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx, by - 15, bw, 8);
+      fillPixelRect(ctx, enemy.x - 4, enemy.y - 20, (enemy.width + 8) * hpRatio, 8, hpRatio > 0.5 ? '#ff6600' : '#ff0000');
 
-      ctx.font = 'bold 12px Share Tech Mono, monospace';
+      ctx.font = 'bold 10px "Share Tech Mono", monospace';
       ctx.fillStyle = '#ff6600';
       ctx.textAlign = 'center';
-      ctx.fillText('BOSS', bx + bw / 2, by - 20);
+      ctx.fillText('BOSS', enemy.x + enemy.width / 2, enemy.y - 24);
     }
-
-    ctx.shadowBlur = 0;
 
     if (enemy.type !== 'boss') {
       const hpRatio = enemy.hp / enemy.maxHp;
-      ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillRect(enemy.x, enemy.y - 10, enemy.width, 5);
-      ctx.fillStyle = `hsl(${hpRatio * 120}, 100%, 50%)`;
-      ctx.fillRect(enemy.x, enemy.y - 10, enemy.width * hpRatio, 5);
+      fillPixelRect(ctx, enemy.x, enemy.y - 8, enemy.width, 4, '#220000');
+      fillPixelRect(ctx, enemy.x, enemy.y - 8, enemy.width * hpRatio, 4, hpRatio > 0.5 ? '#00ff44' : '#ff4400');
     }
-
-    ctx.restore();
   }
 }
 
-function renderPlayer(ctx: CanvasRenderingContext2D, player: Player, frame: number, flowState: boolean, beat: number) {
+function renderPlayerPixel(ctx: CanvasRenderingContext2D, player: Player, frame: number, flowState: boolean) {
   if (player.invincibilityFrames > 0 && player.invincibilityFrames % 4 < 2) return;
 
-  ctx.save();
+  const colors = flowState ? PLAYER_FLOW_COLORS : PLAYER_COLORS;
+  const sprite = player.facingRight ? PLAYER_SPRITE_RIGHT : PLAYER_SPRITE_LEFT;
 
-  const px = player.x;
-  const py = player.y;
-  const pw = player.width;
-  const ph = player.height;
+  const walkFrame = player.onGround && Math.abs(player.vx) > 0.5 ? Math.floor(frame / 6) % 2 : 0;
+  const bobY = walkFrame * 2;
 
-  const glowColor = flowState ? 'rgba(255, 255, 0, 0.9)' : 'rgba(0, 255, 255, 0.8)';
-  ctx.shadowColor = glowColor;
-  ctx.shadowBlur = flowState ? 20 : 12;
-
-  const grad = ctx.createLinearGradient(px, py, px + pw, py + ph);
-  if (flowState) {
-    grad.addColorStop(0, '#ffff00');
-    grad.addColorStop(0.5, '#00ffff');
-    grad.addColorStop(1, '#ff00ff');
-  } else {
-    grad.addColorStop(0, '#00ffff');
-    grad.addColorStop(1, '#0088cc');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(px, py, pw, ph);
-
-  ctx.strokeStyle = flowState ? '#ffff00' : 'rgba(0, 255, 255, 0.9)';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(px, py, pw, ph);
-
-  const eyeX = player.facingRight ? px + pw - 7 : px + 4;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(eyeX, py + 6, 5, 5);
-  ctx.fillStyle = flowState ? '#ff0000' : '#0000aa';
-  ctx.fillRect(eyeX + (player.facingRight ? 1 : 0), py + 7, 3, 3);
-
-  ctx.fillStyle = 'rgba(0, 200, 255, 0.4)';
-  ctx.fillRect(px + 4, py + ph - 8, pw - 8, 5);
+  drawPixelSprite(ctx, sprite, player.x, player.y + bobY, colors, 4);
 
   if (player.attackFrame > 0) {
     const abox = getAttackBox(player);
     if (abox) {
-      ctx.save();
-      ctx.shadowColor = player.onBeatMultiplier === 2 ? 'rgba(255, 255, 0, 1)' : 'rgba(0, 255, 255, 0.9)';
-      ctx.shadowBlur = 20;
-      ctx.strokeStyle = player.onBeatMultiplier === 2 ? '#ffff00' : '#00ffff';
-      ctx.lineWidth = 3;
-      ctx.globalAlpha = player.attackFrame / 12;
-      ctx.strokeRect(abox.x, abox.y, abox.width, abox.height);
-
-      ctx.fillStyle = player.onBeatMultiplier === 2 ? 'rgba(255, 255, 0, 0.2)' : 'rgba(0, 255, 255, 0.15)';
-      ctx.fillRect(abox.x, abox.y, abox.width, abox.height);
-      ctx.restore();
+      const alpha = player.attackFrame / 12;
+      const slashColor = player.onBeatMultiplier === 2 ? '#ffff00' : '#00ffff';
+      ctx.globalAlpha = alpha;
+      fillPixelRect(ctx, abox.x, abox.y, abox.width, 4, slashColor);
+      fillPixelRect(ctx, abox.x, abox.y + 8, abox.width, 4, slashColor);
+      fillPixelRect(ctx, abox.x, abox.y + 16, abox.width, 4, slashColor);
+      ctx.globalAlpha = 1;
     }
   }
 
   if (player.grappleActive) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(0, 255, 200, 0.7)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([5, 3]);
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.moveTo(px + pw / 2, py + ph / 2);
-    ctx.lineTo(player.grappleX, player.grappleY);
+    ctx.moveTo(Math.floor(player.x + player.width / 2), Math.floor(player.y + player.height / 2));
+    ctx.lineTo(Math.floor(player.grappleX), Math.floor(player.grappleY));
     ctx.stroke();
     ctx.setLineDash([]);
-
-    ctx.fillStyle = '#00ffcc';
-    ctx.beginPath();
-    ctx.arc(player.grappleX, player.grappleY, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    fillPixelRect(ctx, player.grappleX - 4, player.grappleY - 4, 8, 8, '#00ffcc');
   }
-
-  ctx.shadowBlur = 0;
-  ctx.restore();
-}
-
-function renderGrapple(ctx: CanvasRenderingContext2D, player: Player, camera: Camera) {
 }
 
 export function renderHUD(
@@ -402,256 +347,210 @@ export function renderHUD(
   perfectHits: number,
   diffMult: number
 ) {
+  ctx.imageSmoothingEnabled = false;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
 
-  ctx.font = '14px "Share Tech Mono", monospace';
+  fillPixelRect(ctx, 8, 8, 164, 60, '#000014');
+  ctx.strokeStyle = '#00ffff';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(8, 8, 164, 60);
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-  ctx.fillRect(10, 10, 160, 60);
-  ctx.strokeStyle = 'rgba(0, 200, 255, 0.4)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(10, 10, 160, 60);
-
-  ctx.fillStyle = '#888';
-  ctx.fillText('HP', 20, 30);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-  ctx.fillRect(50, 18, 110, 14);
+  pixelText(ctx, 'HP', 14, 26, 12, '#00aaaa');
+  fillPixelRect(ctx, 38, 14, 128, 12, '#220000');
   const hpRatio = player.hp / player.maxHp;
-  const hpColor = hpRatio > 0.5 ? '#00ff88' : hpRatio > 0.25 ? '#ffaa00' : '#ff3333';
-  ctx.fillStyle = hpColor;
-  ctx.fillRect(50, 18, 110 * hpRatio, 14);
-  ctx.strokeStyle = 'rgba(0, 200, 255, 0.4)';
-  ctx.strokeRect(50, 18, 110, 14);
+  const hpColor = hpRatio > 0.5 ? '#00ff44' : hpRatio > 0.25 ? '#ffaa00' : '#ff2222';
+  fillPixelRect(ctx, 38, 14, 128 * hpRatio, 12, hpColor);
+  ctx.strokeStyle = '#004422';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(38, 14, 128, 12);
 
-  ctx.fillStyle = '#888';
-  ctx.fillText('RES', 20, 58);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-  ctx.fillRect(50, 46, 110, 14);
+  pixelText(ctx, 'RES', 14, 52, 12, '#00aaaa');
+  fillPixelRect(ctx, 38, 40, 128, 12, '#001133');
   const resRatio = player.resonanceMeter / 100;
-  const resColor = player.flowState ? '#ffff00' : '#00ffff';
-  ctx.fillStyle = resColor;
-  ctx.fillRect(50, 46, 110 * resRatio, 14);
-  ctx.strokeStyle = 'rgba(0, 200, 255, 0.4)';
-  ctx.strokeRect(50, 46, 110, 14);
+  fillPixelRect(ctx, 38, 40, 128 * resRatio, 12, player.flowState ? '#ffff00' : '#00ffff');
+  ctx.strokeStyle = '#003344';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(38, 40, 128, 12);
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-  const scoreW = 160;
-  ctx.fillRect(W - scoreW - 10, 10, scoreW, 60);
-  ctx.strokeStyle = 'rgba(0, 200, 255, 0.4)';
-  ctx.strokeRect(W - scoreW - 10, 10, scoreW, 60);
+  fillPixelRect(ctx, W - 172, 8, 164, 60, '#000014');
+  ctx.strokeStyle = '#00ffff';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(W - 172, 8, 164, 60);
+  pixelText(ctx, String(player.score).padStart(8, '0'), W - 86, 34, 16, '#00ffff', 'center');
+  pixelText(ctx, `HITS:${perfectHits} SPD:${diffMult.toFixed(1)}`, W - 86, 56, 10, '#446666', 'center');
 
-  ctx.fillStyle = '#00ffff';
-  ctx.font = 'bold 18px "Orbitron", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(String(player.score).padStart(8, '0'), W - scoreW / 2 - 10, 35);
-  ctx.font = '11px "Share Tech Mono", monospace';
-  ctx.fillStyle = '#888';
-  ctx.fillText(`HITS: ${perfectHits} | SPEED: x${diffMult.toFixed(1)}`, W - scoreW / 2 - 10, 58);
-  ctx.textAlign = 'left';
+  const bcx = W / 2;
+  const bcy = 36;
+  const br = 20;
 
-  const beatCX = W / 2;
-  const beatCY = 40;
-  const beatR = 25;
-  const pulse = beatPulse;
+  fillPixelRect(ctx, bcx - br - 4, bcy - br - 4, (br + 4) * 2, (br + 4) * 2, '#000014');
+  ctx.strokeStyle = '#003344';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(bcx - br - 4, bcy - br - 4, (br + 4) * 2, (br + 4) * 2);
 
-  ctx.save();
-  ctx.shadowColor = isOnBeat ? 'rgba(255, 255, 0, 0.9)' : 'rgba(0, 200, 255, 0.6)';
-  ctx.shadowBlur = pulse * 20;
-
-  ctx.strokeStyle = 'rgba(0, 100, 150, 0.6)';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = isOnBeat ? '#ffff00' : '#00ffff';
+  ctx.lineWidth = 2;
+  const beatFrac = beatPulse;
   ctx.beginPath();
-  ctx.arc(beatCX, beatCY, beatR, 0, Math.PI * 2);
+  ctx.arc(bcx, bcy, br, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * beatFrac);
   ctx.stroke();
 
-  const arcColor = isOnBeat ? '#ffff00' : '#00ffff';
-  ctx.strokeStyle = arcColor;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(beatCX, beatCY, beatR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pulse);
-  ctx.stroke();
+  const dotSize = isOnBeat ? 8 : 4;
+  fillPixelRect(ctx, bcx - dotSize / 2, bcy - dotSize / 2, dotSize, dotSize, isOnBeat ? '#ffff00' : '#00aaff');
 
-  ctx.fillStyle = isOnBeat ? '#ffff00' : '#00ccff';
-  ctx.beginPath();
-  ctx.arc(beatCX, beatCY, 6 + pulse * 4, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.font = '10px "Share Tech Mono", monospace';
-  ctx.fillStyle = '#888';
-  ctx.textAlign = 'center';
-  ctx.fillText('BEAT', beatCX, beatCY + beatR + 15);
-  ctx.restore();
+  pixelText(ctx, 'BEAT', bcx, bcy + br + 14, 10, '#446666', 'center');
 
   if (player.flowState) {
-    const flowAlpha = (Math.sin(frame * 0.15) * 0.5 + 0.5) * 0.8 + 0.2;
-    ctx.save();
-    ctx.shadowColor = 'rgba(255, 255, 0, 0.9)';
-    ctx.shadowBlur = 15;
-    ctx.fillStyle = `rgba(255, 220, 0, ${flowAlpha})`;
-    ctx.font = 'bold 14px "Orbitron", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('FLOW STATE ACTIVE', W / 2, H - 30);
-    ctx.restore();
+    const flowBlink = Math.floor(frame / 8) % 2 === 0;
+    if (flowBlink) {
+      fillPixelRect(ctx, W / 2 - 80, H - 36, 160, 20, '#221100');
+      ctx.strokeStyle = '#ffff00';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(W / 2 - 80, H - 36, 160, 20);
+      pixelText(ctx, 'FLOW STATE', W / 2, H - 22, 12, '#ffff00', 'center');
+    }
   }
 
   if (isOnBeat) {
-    ctx.save();
-    ctx.font = 'bold 22px "Orbitron", monospace';
-    ctx.fillStyle = 'rgba(255, 255, 0, 0.85)';
-    ctx.textAlign = 'center';
-    ctx.shadowColor = 'rgba(255, 255, 0, 1)';
-    ctx.shadowBlur = 20;
-    ctx.fillText('ON BEAT!', W / 2, H - 70);
-    ctx.restore();
+    fillPixelRect(ctx, W / 2 - 64, H - 70, 128, 20, '#222200');
+    ctx.strokeStyle = '#ffff00';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W / 2 - 64, H - 70, 128, 20);
+    pixelText(ctx, 'ON BEAT!', W / 2, H - 56, 14, '#ffff00', 'center');
   }
 }
 
 export function renderMenu(ctx: CanvasRenderingContext2D, frame: number, beat: number, beatPulse: number) {
+  ctx.imageSmoothingEnabled = false;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
 
-  ctx.fillStyle = '#050510';
-  ctx.fillRect(0, 0, W, H);
+  fillPixelRect(ctx, 0, 0, W, H, '#050510');
 
-  for (let i = 0; i < 80; i++) {
+  const buildingDefs = [
+    { x: 0, w: 80, h: 220 }, { x: 100, w: 60, h: 160 }, { x: 180, w: 96, h: 280 },
+    { x: 300, w: 52, h: 130 }, { x: 380, w: 88, h: 320 }, { x: 500, w: 64, h: 200 },
+    { x: 600, w: 96, h: 260 }, { x: 730, w: 56, h: 170 }, { x: 820, w: 100, h: 300 },
+    { x: 960, w: 68, h: 190 }, { x: 1060, w: 88, h: 270 }, { x: 1200, w: 80, h: 230 },
+  ];
+  for (const b of buildingDefs) {
+    fillPixelRect(ctx, Math.floor(b.x / 4) * 4, H - b.h, Math.ceil(b.w / 4) * 4, b.h, '#0d0d25');
+    fillPixelRect(ctx, Math.floor(b.x / 4) * 4, H - b.h, Math.ceil(b.w / 4) * 4, 2, '#1a1a44');
+    for (let wy = H - b.h + 16; wy < H - 16; wy += 20) {
+      for (let wx = b.x + 8; wx < b.x + b.w - 8; wx += 16) {
+        const lit = Math.floor(Math.sin(wx * 0.5 + wy + frame * 0.007) * 2) > 0;
+        if (lit) fillPixelRect(ctx, Math.floor(wx / 4) * 4, Math.floor(wy / 4) * 4, 8, 12, 'rgba(255,200,80,0.3)');
+      }
+    }
+  }
+
+  for (let i = 0; i < 50; i++) {
     const seed = i * 113.7;
-    const x = ((seed * 1.618 + frame * 1.5 * 0.4) % W);
-    const y = ((seed * 2.7 + frame * 3) % H);
-    const alpha = 0.08 + (Math.sin(seed) * 0.5 + 0.5) * 0.12;
-    ctx.strokeStyle = `rgba(0, 200, 255, ${alpha})`;
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - 3, y + 20);
-    ctx.stroke();
+    const rx = Math.floor(((seed * 1.7 + frame * 1.8) % W) / 4) * 4;
+    const ry = Math.floor(((seed * 2.3 + frame * 2.8) % H) / 4) * 4;
+    if ((i + Math.floor(frame / 3)) % 2 === 0) {
+      fillPixelRect(ctx, rx, ry, 2, 12, 'rgba(0,200,255,0.15)');
+    }
   }
 
-  const buildings = [80, 150, 200, 120, 180, 100, 250, 160, 130, 220, 90, 170];
-  let bx = 0;
-  for (let i = 0; i < buildings.length; i++) {
-    const bw = 60 + (i * 37) % 40;
-    ctx.fillStyle = `rgba(10, 10, 35, 0.9)`;
-    ctx.fillRect(bx, H - buildings[i], bw, buildings[i]);
-    ctx.strokeStyle = 'rgba(0, 100, 200, 0.2)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx, H - buildings[i], bw, buildings[i]);
-    bx += bw + 5;
-    if (bx > W) break;
-  }
+  const titleY = H * 0.32;
+  const beatScale = 1 + beatPulse * 0.02;
 
   ctx.save();
-  const titlePulse = 1 + beatPulse * 0.03;
-  ctx.translate(W / 2, H * 0.35);
-  ctx.scale(titlePulse, titlePulse);
+  ctx.translate(W / 2, titleY);
+  ctx.scale(beatScale, beatScale);
 
-  ctx.font = 'bold 64px "Orbitron", monospace';
-  ctx.textAlign = 'center';
-  ctx.shadowColor = '#00ffff';
-  ctx.shadowBlur = 30 + beatPulse * 20;
-  ctx.fillStyle = '#00ffff';
-  ctx.fillText('CHRONOS', 0, 0);
-  ctx.fillText('RESONANCE', 0, 70);
-  ctx.shadowBlur = 0;
+  fillPixelRect(ctx, -200, -50, 400, 8, '#00ffff');
+  fillPixelRect(ctx, -200, 100, 400, 8, '#00ffff');
+
+  pixelText(ctx, 'CHRONOS', 0, 0, 56, '#00ffff', 'center');
+  pixelText(ctx, 'RESONANCE', 0, 64, 56, '#00ffff', 'center');
+
+  pixelText(ctx, 'CHRONOS', 2, 2, 56, '#005566', 'center');
+  pixelText(ctx, 'RESONANCE', 2, 66, 56, '#005566', 'center');
+  pixelText(ctx, 'CHRONOS', 0, 0, 56, '#00ffff', 'center');
+  pixelText(ctx, 'RESONANCE', 0, 64, 56, '#00ffff', 'center');
+
   ctx.restore();
 
-  ctx.font = '18px "Share Tech Mono", monospace';
-  ctx.textAlign = 'center';
-  const blinkAlpha = Math.sin(frame * 0.06) * 0.5 + 0.5;
-  ctx.fillStyle = `rgba(200, 200, 200, ${blinkAlpha})`;
-  ctx.fillText('PRESS ENTER TO BEGIN', W / 2, H * 0.65);
+  const blinkOn = Math.floor(frame / 20) % 2 === 0;
+  if (blinkOn) {
+    fillPixelRect(ctx, W / 2 - 120, H * 0.6 - 2, 240, 24, '#001122');
+    ctx.strokeStyle = '#00ffff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W / 2 - 120, H * 0.6 - 2, 240, 24);
+    pixelText(ctx, 'PRESS ENTER TO BEGIN', W / 2, H * 0.6 + 15, 14, '#00ffff', 'center');
+  }
 
-  ctx.font = '13px "Share Tech Mono", monospace';
-  ctx.fillStyle = 'rgba(100, 200, 255, 0.6)';
-  ctx.fillText('WASD / ARROWS = MOVE   J = ATTACK   E = GRAPPLE', W / 2, H * 0.75);
-  ctx.fillText('ACT ON THE BEAT FOR BONUS DAMAGE AND RESONANCE', W / 2, H * 0.80);
+  pixelText(ctx, 'W/A/S/D = MOVER    E = GANCHO    F = ATACAR', W / 2, H * 0.73, 12, '#446688', 'center');
+  pixelText(ctx, 'ATAQUE NO RITMO PARA BONUS DE DANO', W / 2, H * 0.78, 12, '#336655', 'center');
 
-  const beatRingR = 12 + beatPulse * 5;
-  ctx.save();
-  ctx.translate(W / 2, H * 0.90);
-  ctx.shadowColor = 'rgba(0, 255, 255, 0.8)';
-  ctx.shadowBlur = beatPulse * 15;
+  const br = 10 + beatPulse * 6;
   ctx.strokeStyle = '#00ffff';
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, beatRingR, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = '#00ffff';
-  ctx.beginPath();
-  ctx.arc(0, 0, 5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.restore();
+  ctx.strokeRect(W / 2 - br, H * 0.88 - br, br * 2, br * 2);
+  fillPixelRect(ctx, W / 2 - 4, H * 0.88 - 4, 8, 8, '#00ffff');
 }
 
 export function renderGameOver(ctx: CanvasRenderingContext2D, score: number, frame: number) {
+  ctx.imageSmoothingEnabled = false;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
 
-  ctx.fillStyle = 'rgba(5, 0, 15, 0.92)';
-  ctx.fillRect(0, 0, W, H);
+  fillPixelRect(ctx, 0, 0, W, H, 'rgba(5,0,15,0.95)');
 
-  ctx.save();
-  ctx.font = 'bold 52px "Orbitron", monospace';
-  ctx.textAlign = 'center';
-  ctx.shadowColor = '#ff0050';
-  ctx.shadowBlur = 30;
-  ctx.fillStyle = '#ff0050';
-  ctx.fillText('RESONANCE LOST', W / 2, H * 0.4);
-  ctx.shadowBlur = 0;
+  fillPixelRect(ctx, W / 2 - 200, H * 0.35, 400, 4, '#ff0050');
+  fillPixelRect(ctx, W / 2 - 200, H * 0.35 + 64, 400, 4, '#ff0050');
+  pixelText(ctx, 'RESONANCE LOST', W / 2, H * 0.35 + 52, 42, '#ff0050', 'center');
+  pixelText(ctx, 'RESONANCE LOST', W / 2 + 2, H * 0.35 + 54, 42, '#880022', 'center');
+  pixelText(ctx, 'RESONANCE LOST', W / 2, H * 0.35 + 52, 42, '#ff0050', 'center');
 
-  ctx.font = '24px "Share Tech Mono", monospace';
-  ctx.fillStyle = '#aaaaaa';
-  ctx.fillText(`FINAL SCORE: ${score}`, W / 2, H * 0.55);
+  pixelText(ctx, `SCORE FINAL: ${score}`, W / 2, H * 0.55, 22, '#888888', 'center');
 
-  const blinkAlpha = Math.sin(frame * 0.06) * 0.5 + 0.5;
-  ctx.font = '18px "Share Tech Mono", monospace';
-  ctx.fillStyle = `rgba(200, 200, 200, ${blinkAlpha})`;
-  ctx.fillText('PRESS ENTER TO RETRY', W / 2, H * 0.70);
-  ctx.restore();
+  const blinkOn = Math.floor(frame / 20) % 2 === 0;
+  if (blinkOn) {
+    fillPixelRect(ctx, W / 2 - 120, H * 0.68 - 2, 240, 24, '#110000');
+    ctx.strokeStyle = '#ff0050';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W / 2 - 120, H * 0.68 - 2, 240, 24);
+    pixelText(ctx, 'ENTER = TENTAR NOVAMENTE', W / 2, H * 0.68 + 15, 13, '#ff0050', 'center');
+  }
 }
 
 export function renderVictory(ctx: CanvasRenderingContext2D, score: number, perfectHits: number, frame: number) {
+  ctx.imageSmoothingEnabled = false;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
 
-  ctx.fillStyle = 'rgba(0, 5, 20, 0.92)';
-  ctx.fillRect(0, 0, W, H);
+  fillPixelRect(ctx, 0, 0, W, H, 'rgba(0,5,20,0.95)');
 
-  ctx.save();
-  const titlePulse = 1 + Math.sin(frame * 0.05) * 0.02;
-  ctx.translate(W / 2, H * 0.35);
-  ctx.scale(titlePulse, titlePulse);
-  ctx.font = 'bold 52px "Orbitron", monospace';
-  ctx.textAlign = 'center';
-  ctx.shadowColor = '#00ffcc';
-  ctx.shadowBlur = 30;
-  ctx.fillStyle = '#00ffcc';
-  ctx.fillText('CHRONOS MASTERED', 0, 0);
-  ctx.shadowBlur = 0;
-  ctx.restore();
+  for (let i = 0; i < 20; i++) {
+    const seed = i * 41.3;
+    const rx = Math.floor(((seed * 2.1 + frame * 2) % W) / 4) * 4;
+    const ry = Math.floor(((seed * 3.7 + frame) % H) / 4) * 4;
+    fillPixelRect(ctx, rx, ry, 4, 4, 'rgba(0,255,200,0.2)');
+  }
+
+  fillPixelRect(ctx, W / 2 - 220, H * 0.32, 440, 4, '#00ffcc');
+  fillPixelRect(ctx, W / 2 - 220, H * 0.32 + 64, 440, 4, '#00ffcc');
+  pixelText(ctx, 'CHRONOS MASTERED', W / 2, H * 0.32 + 52, 40, '#00ffcc', 'center');
+  pixelText(ctx, 'CHRONOS MASTERED', W / 2 + 2, H * 0.32 + 54, 40, '#006644', 'center');
+  pixelText(ctx, 'CHRONOS MASTERED', W / 2, H * 0.32 + 52, 40, '#00ffcc', 'center');
+
+  pixelText(ctx, `SCORE: ${score}`, W / 2, H * 0.52, 22, '#aaaaaa', 'center');
 
   const rating = perfectHits > 80 ? 'S' : perfectHits > 50 ? 'A' : perfectHits > 25 ? 'B' : 'C';
-  const ratingColor = rating === 'S' ? '#ffff00' : rating === 'A' ? '#00ff88' : rating === 'B' ? '#00aaff' : '#888888';
+  const rColor = rating === 'S' ? '#ffff00' : rating === 'A' ? '#00ff88' : rating === 'B' ? '#00aaff' : '#888888';
+  pixelText(ctx, rating, W / 2, H * 0.68, 64, rColor, 'center');
+  pixelText(ctx, `ACERTOS NO RITMO: ${perfectHits}`, W / 2, H * 0.76, 14, '#446655', 'center');
 
-  ctx.font = '28px "Share Tech Mono", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#aaaaaa';
-  ctx.fillText(`SCORE: ${score}`, W / 2, H * 0.52);
-
-  ctx.font = 'bold 72px "Orbitron", monospace';
-  ctx.fillStyle = ratingColor;
-  ctx.shadowColor = ratingColor;
-  ctx.shadowBlur = 25;
-  ctx.fillText(rating, W / 2, H * 0.68);
-  ctx.shadowBlur = 0;
-
-  ctx.font = '14px "Share Tech Mono", monospace';
-  ctx.fillStyle = '#666';
-  ctx.fillText(`ON-BEAT HITS: ${perfectHits}`, W / 2, H * 0.76);
-
-  const blinkAlpha = Math.sin(frame * 0.06) * 0.5 + 0.5;
-  ctx.font = '18px "Share Tech Mono", monospace';
-  ctx.fillStyle = `rgba(200, 200, 200, ${blinkAlpha})`;
-  ctx.fillText('PRESS ENTER TO CONTINUE', W / 2, H * 0.86);
+  const blinkOn = Math.floor(frame / 20) % 2 === 0;
+  if (blinkOn) {
+    fillPixelRect(ctx, W / 2 - 130, H * 0.84 - 2, 260, 24, '#001122');
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W / 2 - 130, H * 0.84 - 2, 260, 24);
+    pixelText(ctx, 'ENTER = MENU PRINCIPAL', W / 2, H * 0.84 + 15, 13, '#00ffcc', 'center');
+  }
 }

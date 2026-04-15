@@ -69,6 +69,7 @@ export function initGameLoop(
     left: false,
     right: false,
     up: false,
+    down: false,
     attack: false,
     grapple: false,
     jumpPressed: false,

@@ -104,11 +104,12 @@ export default function Game() {
           k.up = true;
           k.jumpPressed = true;
         }
-        if (e.key === 'j' || e.key === 'J' || e.key === 'x' || e.key === 'X') {
+        if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') k.down = true;
+        if (e.key === 'f' || e.key === 'F') {
           k.attack = true;
           k.attackPressed = true;
         }
-        if (e.key === 'e' || e.key === 'E' || e.key === 'z' || e.key === 'Z') {
+        if (e.key === 'e' || e.key === 'E') {
           k.grapple = true;
           k.grapplePressed = true;
         }
@@ -121,8 +122,9 @@ export default function Game() {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') k.left = false;
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') k.right = false;
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') k.up = false;
-      if (e.key === 'j' || e.key === 'J' || e.key === 'x' || e.key === 'X') k.attack = false;
-      if (e.key === 'e' || e.key === 'E' || e.key === 'z' || e.key === 'Z') k.grapple = false;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') k.down = false;
+      if (e.key === 'f' || e.key === 'F') k.attack = false;
+      if (e.key === 'e' || e.key === 'E') k.grapple = false;
     };
 
     window.addEventListener('keydown', handleKey);

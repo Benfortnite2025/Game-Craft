@@ -89,6 +89,7 @@ export interface Keys {
   left: boolean;
   right: boolean;
   up: boolean;
+  down: boolean;
   attack: boolean;
   grapple: boolean;
   jumpPressed: boolean;
@@ -180,7 +181,7 @@ export function updatePlayer(
       const platTop = plat.y;
 
       if (plat.oneWay) {
-        if (player.vy >= 0 && playerBottom - player.vy <= platTop + 2) {
+        if (!keys.down && player.vy >= 0 && playerBottom - player.vy <= platTop + 2) {
           player.y = platTop - player.height;
           player.vy = 0;
           player.onGround = true;
