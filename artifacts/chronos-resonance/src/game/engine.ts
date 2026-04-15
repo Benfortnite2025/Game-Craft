@@ -12,7 +12,6 @@ import {
   playFlowStart,
   updatePerformance,
   setHihatActive,
-  getBeatDuration,
   onBeat,
 } from './audio';
 
@@ -135,9 +134,9 @@ export function initGameLoop(
       let justAttacked = false;
       for (const enemy of state.enemies) {
         if (!enemy.alive) continue;
-        const killed = damageEnemy(enemy, 25, state.isOnBeat || state.player.flowState);
         if (collideAABB(attackBox, enemy)) {
-          if (damageEnemy(enemy, 25, state.isOnBeat || state.player.flowState)) {
+          const killed = damageEnemy(enemy, 25, state.isOnBeat || state.player.flowState);
+          if (killed) {
             playEnemyDeath();
             state.player.score += enemy.type === 'boss' ? 500 : enemy.type === 'blade' ? 200 : 100;
             state.player.resonanceMeter = Math.min(100, state.player.resonanceMeter + 20);
