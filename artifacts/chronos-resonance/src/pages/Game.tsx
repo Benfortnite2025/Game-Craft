@@ -24,7 +24,7 @@ export default function Game() {
     setScreen(s);
   }
 
-  const startGame = useCallback(() => {
+  const startGame = useCallback((level = 1, score = 0, perfectHits = 0) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -66,7 +66,17 @@ export default function Game() {
           gameRef.current = null;
         }
         setScreenBoth('victory');
-      }
+      },
+      (nextLevel, nextScore, nextPerfectHits) => {
+        if (gameRef.current) {
+          gameRef.current.stop();
+          gameRef.current = null;
+        }
+        startGame(nextLevel, nextScore, nextPerfectHits);
+      },
+      level,
+      score,
+      perfectHits
     );
     gameRef.current = loop;
   }, []);
@@ -79,20 +89,25 @@ export default function Game() {
     setScreenBoth('menu');
   }, []);
 
+  const restartFromBeginning = useCallback(() => {
+    startGame(1, 0, 0);
+  }, [startGame]);
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const s = screenRef.current;
 
       if (s === 'menu') {
-        if (e.key === 'Enter') startGame();
+        if (e.key === 'Enter') startGame(1, 0, 0);
         return;
       }
       if (s === 'gameover') {
-        if (e.key === 'Enter') startGame();
+        if (e.key === 'Enter' || e.key === 'r' || e.key === 'R') restartFromBeginning();
         return;
       }
       if (s === 'victory') {
-        if (e.key === 'Enter') goToMenu();
+        if (e.key === 'Enter' || e.key === 'r' || e.key === 'R') restartFromBeginning();
+        if (e.key === 'm' || e.key === 'M') goToMenu();
         return;
       }
 
@@ -133,7 +148,7 @@ export default function Game() {
       window.removeEventListener('keydown', handleKey);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [startGame, goToMenu]);
+  }, [startGame, goToMenu, restartFromBeginning]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -217,9 +232,9 @@ export default function Game() {
         onClick={() => {
           getAudioContext().resume();
           const s = screenRef.current;
-          if (s === 'menu') startGame();
-          else if (s === 'gameover') startGame();
-          else if (s === 'victory') goToMenu();
+          if (s === 'menu') startGame(1, 0, 0);
+          else if (s === 'gameover') restartFromBeginning();
+          else if (s === 'victory') restartFromBeginning();
         }}
       />
 
@@ -237,7 +252,7 @@ export default function Game() {
             pointerEvents: 'none',
           }}
         >
-          Click or press ENTER to start
+          Clique ou pressione ENTER para iniciar
         </div>
       )}
     </div>

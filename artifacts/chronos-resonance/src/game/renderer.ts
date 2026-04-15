@@ -337,6 +337,32 @@ function renderPlayerPixel(ctx: CanvasRenderingContext2D, player: Player, frame:
   }
 }
 
+export function renderLevelComplete(ctx: CanvasRenderingContext2D, level: number, score: number, frame: number) {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  ctx.imageSmoothingEnabled = false;
+
+  const alpha = Math.min(1, (180 - Math.max(0, frame % 180)) / 30);
+  ctx.globalAlpha = alpha * 0.85;
+  fillPixelRect(ctx, 0, 0, W, H, '#000020');
+  ctx.globalAlpha = 1;
+
+  fillPixelRect(ctx, W / 2 - 240, H * 0.3, 480, 4, '#00ffcc');
+  fillPixelRect(ctx, W / 2 - 240, H * 0.3 + 64, 480, 4, '#00ffcc');
+  pixelText(ctx, `FASE ${level} COMPLETA!`, W / 2, H * 0.3 + 52, 38, '#00ffcc', 'center');
+
+  pixelText(ctx, `SCORE: ${score}`, W / 2, H * 0.52, 20, '#aaaaaa', 'center');
+
+  const blinkOn = Math.floor(frame / 15) % 2 === 0;
+  if (blinkOn) {
+    fillPixelRect(ctx, W / 2 - 140, H * 0.64 - 2, 280, 28, '#001122');
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W / 2 - 140, H * 0.64 - 2, 280, 28);
+    pixelText(ctx, `PREPARANDO FASE ${level + 1}...`, W / 2, H * 0.64 + 18, 14, '#00ffcc', 'center');
+  }
+}
+
 export function renderHUD(
   ctx: CanvasRenderingContext2D,
   player: Player,
@@ -345,40 +371,54 @@ export function renderHUD(
   frame: number,
   isOnBeat: boolean,
   perfectHits: number,
-  diffMult: number
+  diffMult: number,
+  currentLevel: number
 ) {
   ctx.imageSmoothingEnabled = false;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
 
-  fillPixelRect(ctx, 8, 8, 164, 60, '#000014');
+  fillPixelRect(ctx, 8, 8, 180, 64, '#000014');
   ctx.strokeStyle = '#00ffff';
   ctx.lineWidth = 2;
-  ctx.strokeRect(8, 8, 164, 60);
+  ctx.strokeRect(8, 8, 180, 64);
 
-  pixelText(ctx, 'HP', 14, 26, 12, '#00aaaa');
-  fillPixelRect(ctx, 38, 14, 128, 12, '#220000');
-  const hpRatio = player.hp / player.maxHp;
-  const hpColor = hpRatio > 0.5 ? '#00ff44' : hpRatio > 0.25 ? '#ffaa00' : '#ff2222';
-  fillPixelRect(ctx, 38, 14, 128 * hpRatio, 12, hpColor);
-  ctx.strokeStyle = '#004422';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(38, 14, 128, 12);
+  pixelText(ctx, 'VIDA', 14, 28, 11, '#00aaaa');
+  const heartSize = 20;
+  const heartGap = 6;
+  for (let i = 0; i < player.maxHp; i++) {
+    const hx = 52 + i * (heartSize + heartGap);
+    const hy = 14;
+    const blink = player.invincibilityFrames > 0 && frame % 6 < 3;
+    if (i < player.hp) {
+      if (!blink) {
+        fillPixelRect(ctx, hx + 4, hy, heartSize - 8, 4, '#ff2244');
+        fillPixelRect(ctx, hx, hy + 4, heartSize, heartSize - 8, '#ff2244');
+        fillPixelRect(ctx, hx + 4, hy + heartSize - 4, heartSize - 8, 4, '#ff2244');
+        fillPixelRect(ctx, hx + 2, hy + 2, 4, 4, '#ff6688');
+      }
+    } else {
+      fillPixelRect(ctx, hx + 4, hy, heartSize - 8, 4, '#330011');
+      fillPixelRect(ctx, hx, hy + 4, heartSize, heartSize - 8, '#330011');
+      fillPixelRect(ctx, hx + 4, hy + heartSize - 4, heartSize - 8, 4, '#330011');
+    }
+  }
 
-  pixelText(ctx, 'RES', 14, 52, 12, '#00aaaa');
-  fillPixelRect(ctx, 38, 40, 128, 12, '#001133');
+  pixelText(ctx, 'RES', 14, 58, 11, '#00aaaa');
+  fillPixelRect(ctx, 44, 46, 136, 10, '#001133');
   const resRatio = player.resonanceMeter / 100;
-  fillPixelRect(ctx, 38, 40, 128 * resRatio, 12, player.flowState ? '#ffff00' : '#00ffff');
+  fillPixelRect(ctx, 44, 46, 136 * resRatio, 10, player.flowState ? '#ffff00' : '#00ffff');
   ctx.strokeStyle = '#003344';
   ctx.lineWidth = 1;
-  ctx.strokeRect(38, 40, 128, 12);
+  ctx.strokeRect(44, 46, 136, 10);
 
-  fillPixelRect(ctx, W - 172, 8, 164, 60, '#000014');
+  fillPixelRect(ctx, W - 180, 8, 172, 64, '#000014');
   ctx.strokeStyle = '#00ffff';
   ctx.lineWidth = 2;
-  ctx.strokeRect(W - 172, 8, 164, 60);
-  pixelText(ctx, String(player.score).padStart(8, '0'), W - 86, 34, 16, '#00ffff', 'center');
-  pixelText(ctx, `HITS:${perfectHits} SPD:${diffMult.toFixed(1)}`, W - 86, 56, 10, '#446666', 'center');
+  ctx.strokeRect(W - 180, 8, 172, 64);
+  pixelText(ctx, `FASE ${currentLevel}/7`, W - 94, 28, 13, '#ff88ff', 'center');
+  pixelText(ctx, String(player.score).padStart(8, '0'), W - 94, 46, 15, '#00ffff', 'center');
+  pixelText(ctx, `HITS:${perfectHits}`, W - 94, 62, 10, '#446666', 'center');
 
   const bcx = W / 2;
   const bcy = 36;
@@ -498,24 +538,38 @@ export function renderGameOver(ctx: CanvasRenderingContext2D, score: number, fra
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
 
-  fillPixelRect(ctx, 0, 0, W, H, 'rgba(5,0,15,0.95)');
+  fillPixelRect(ctx, 0, 0, W, H, 'rgba(5,0,15,0.97)');
 
-  fillPixelRect(ctx, W / 2 - 200, H * 0.35, 400, 4, '#ff0050');
-  fillPixelRect(ctx, W / 2 - 200, H * 0.35 + 64, 400, 4, '#ff0050');
-  pixelText(ctx, 'RESONANCE LOST', W / 2, H * 0.35 + 52, 42, '#ff0050', 'center');
-  pixelText(ctx, 'RESONANCE LOST', W / 2 + 2, H * 0.35 + 54, 42, '#880022', 'center');
-  pixelText(ctx, 'RESONANCE LOST', W / 2, H * 0.35 + 52, 42, '#ff0050', 'center');
+  for (let i = 0; i < 16; i++) {
+    const seed = i * 73.1;
+    const rx = Math.floor(((seed * 1.9 + frame * 1.5) % W) / 4) * 4;
+    const ry = Math.floor(((seed * 2.7 + frame * 2.1) % H) / 4) * 4;
+    if ((i + Math.floor(frame / 4)) % 2 === 0) {
+      fillPixelRect(ctx, rx, ry, 2, 10, 'rgba(255,0,60,0.1)');
+    }
+  }
 
-  pixelText(ctx, `SCORE FINAL: ${score}`, W / 2, H * 0.55, 22, '#888888', 'center');
+  fillPixelRect(ctx, W / 2 - 220, H * 0.32, 440, 4, '#ff0050');
+  fillPixelRect(ctx, W / 2 - 220, H * 0.32 + 68, 440, 4, '#ff0050');
+  pixelText(ctx, 'RESONANCE LOST', W / 2 + 2, H * 0.32 + 56, 44, '#880022', 'center');
+  pixelText(ctx, 'RESONANCE LOST', W / 2, H * 0.32 + 54, 44, '#ff0050', 'center');
 
-  const blinkOn = Math.floor(frame / 20) % 2 === 0;
+  pixelText(ctx, `SCORE FINAL: ${score}`, W / 2, H * 0.54, 22, '#888888', 'center');
+
+  const blinkOn = Math.floor(frame / 18) % 2 === 0;
   if (blinkOn) {
-    fillPixelRect(ctx, W / 2 - 120, H * 0.68 - 2, 240, 24, '#110000');
+    fillPixelRect(ctx, W / 2 - 160, H * 0.66 - 2, 320, 28, '#110000');
     ctx.strokeStyle = '#ff0050';
     ctx.lineWidth = 2;
-    ctx.strokeRect(W / 2 - 120, H * 0.68 - 2, 240, 24);
-    pixelText(ctx, 'ENTER = TENTAR NOVAMENTE', W / 2, H * 0.68 + 15, 13, '#ff0050', 'center');
+    ctx.strokeRect(W / 2 - 160, H * 0.66 - 2, 320, 28);
+    pixelText(ctx, 'ENTER / CLICK = RECOMECAR', W / 2, H * 0.66 + 18, 14, '#ff0050', 'center');
   }
+
+  fillPixelRect(ctx, W / 2 - 80, H * 0.78 - 2, 160, 24, '#0a0010');
+  ctx.strokeStyle = '#554455';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(W / 2 - 80, H * 0.78 - 2, 160, 24);
+  pixelText(ctx, '3 CORACOES = 3 CHANCES', W / 2, H * 0.78 + 15, 10, '#553344', 'center');
 }
 
 export function renderVictory(ctx: CanvasRenderingContext2D, score: number, perfectHits: number, frame: number) {
@@ -547,10 +601,10 @@ export function renderVictory(ctx: CanvasRenderingContext2D, score: number, perf
 
   const blinkOn = Math.floor(frame / 20) % 2 === 0;
   if (blinkOn) {
-    fillPixelRect(ctx, W / 2 - 130, H * 0.84 - 2, 260, 24, '#001122');
+    fillPixelRect(ctx, W / 2 - 180, H * 0.84 - 2, 360, 28, '#001122');
     ctx.strokeStyle = '#00ffcc';
     ctx.lineWidth = 2;
-    ctx.strokeRect(W / 2 - 130, H * 0.84 - 2, 260, 24);
-    pixelText(ctx, 'ENTER = MENU PRINCIPAL', W / 2, H * 0.84 + 15, 13, '#00ffcc', 'center');
+    ctx.strokeRect(W / 2 - 180, H * 0.84 - 2, 360, 28);
+    pixelText(ctx, 'ENTER / CLICK = JOGAR NOVAMENTE', W / 2, H * 0.84 + 18, 13, '#00ffcc', 'center');
   }
 }

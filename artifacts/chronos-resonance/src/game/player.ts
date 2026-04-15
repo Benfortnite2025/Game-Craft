@@ -52,14 +52,14 @@ export const GRAPPLE_SPEED = 8;
 export const FLOW_DURATION = 300;
 export const ATTACK_DURATION = 12;
 export const ATTACK_COOLDOWN = 20;
-export const INVINCIBILITY_MAX = 60;
+export const INVINCIBILITY_MAX = 90;
 
-export function createPlayer(x: number, y: number): Player {
+export function createPlayer(x: number, y: number, score = 0, perfectHits = 0): Player {
   return {
     x, y,
     vx: 0, vy: 0,
     width: 20, height: 30,
-    hp: 100, maxHp: 100,
+    hp: 3, maxHp: 3,
     onGround: false,
     coyoteFrames: 0,
     jumpBufferFrames: 0,
@@ -75,9 +75,9 @@ export function createPlayer(x: number, y: number): Player {
     resonanceMeter: 0,
     flowState: false,
     flowTimer: 0,
-    perfectHits: 0,
+    perfectHits,
     failCount: 0,
-    score: 0,
+    score,
     onBeatMultiplier: 1,
     dead: false,
     inputBuffer: [],
@@ -277,12 +277,11 @@ function collideAABB(
   );
 }
 
-export function damagePlayer(player: Player, amount: number) {
+export function damagePlayer(player: Player, _amount: number) {
   if (player.invincibilityFrames > 0) return;
-  player.hp -= amount;
+  player.hp = Math.max(0, player.hp - 1);
   player.invincibilityFrames = INVINCIBILITY_MAX;
   if (player.hp <= 0) {
-    player.hp = 0;
     player.dead = true;
   }
 }

@@ -2,7 +2,7 @@
 import { Player, Keys, updatePlayer, getAttackBox, damagePlayer, createPlayer } from './player';
 import { Enemy, createEnemy, updateEnemies, damageEnemy, getEnemyAttackBox } from './enemies';
 import { Level, Shard, createLevel } from './level';
-import { Camera, updateCamera, renderGame, renderHUD } from './renderer';
+import { Camera, updateCamera, renderGame, renderHUD, renderLevelComplete } from './renderer';
 import {
   startBeatClock,
   playAttack,
@@ -29,12 +29,17 @@ export interface GameState {
   frame: number;
   gameOver: boolean;
   victory: boolean;
+  currentLevel: number;
+  levelComplete: boolean;
+  levelCompleteTimer: number;
 }
 
-export function createGameState(): GameState {
-  const level = createLevel();
-  const player = createPlayer(level.spawnX, level.spawnY);
-  const enemies = level.enemySpawns.map((s) => createEnemy(s.type, s.x, s.y));
+export function createGameState(levelNum: number, score = 0, perfectHits = 0): GameState {
+  const level = createLevel(levelNum);
+  const player = createPlayer(level.spawnX, level.spawnY, score, perfectHits);
+  const enemies = level.enemySpawns.map((s) =>
+    createEnemy(s.type, s.x, s.y, 1, s.bossVariant ?? 1)
+  );
   const shards: Shard[] = level.shards.map((s) => ({ ...s }));
 
   return {
@@ -47,24 +52,31 @@ export function createGameState(): GameState {
     beatPulse: 0,
     isOnBeat: false,
     onBeatWindow: 0,
-    diffMult: 1,
+    diffMult: 1 + (levelNum - 1) * 0.1,
     frame: 0,
     gameOver: false,
     victory: false,
+    currentLevel: levelNum,
+    levelComplete: false,
+    levelCompleteTimer: 0,
   };
 }
 
 export function initGameLoop(
   canvas: HTMLCanvasElement,
   onGameOver: () => void,
-  onVictory: () => void
+  onVictory: () => void,
+  onLevelComplete: (nextLevel: number, score: number, perfectHits: number) => void,
+  startLevel = 1,
+  inheritScore = 0,
+  inheritPerfectHits = 0
 ): {
   state: GameState;
   keys: Keys;
   stop: () => void;
 } {
   const ctx = canvas.getContext('2d')!;
-  const state = createGameState();
+  const state = createGameState(startLevel, inheritScore, inheritPerfectHits);
   const keys: Keys = {
     left: false,
     right: false,
@@ -102,6 +114,45 @@ export function initGameLoop(
       state.isOnBeat = state.onBeatWindow > 0;
     }
     state.beatPulse = Math.max(0, state.beatPulse - 0.05);
+
+    if (state.levelComplete) {
+      state.levelCompleteTimer--;
+
+      updateCamera(state.camera, state.player, canvas.width, canvas.height, state.level.width);
+      renderGame(
+        ctx,
+        state.player,
+        state.enemies,
+        state.level,
+        state.shards,
+        state.camera,
+        state.beat,
+        state.beatPulse,
+        state.frame,
+        state.player.flowState
+      );
+      renderHUD(
+        ctx,
+        state.player,
+        state.beat,
+        state.beatPulse,
+        state.frame,
+        state.isOnBeat,
+        state.player.perfectHits,
+        state.diffMult,
+        state.currentLevel
+      );
+      renderLevelComplete(ctx, state.currentLevel, state.player.score, state.frame);
+
+      if (state.levelCompleteTimer <= 0) {
+        const nextLevel = state.currentLevel + 1;
+        onLevelComplete(nextLevel, state.player.score, state.player.perfectHits);
+        return;
+      }
+
+      rafId = requestAnimationFrame(gameLoop);
+      return;
+    }
 
     const prevFlowState = state.player.flowState;
     const prevPerfectHits = state.player.perfectHits;
@@ -152,8 +203,8 @@ export function initGameLoop(
       if (!enemy.alive) continue;
       const eatk = getEnemyAttackBox(enemy);
       if (eatk && collideAABB(eatk, state.player)) {
-        damagePlayer(state.player, 10);
-        if (state.player.invincibilityFrames === 60) playHit();
+        damagePlayer(state.player, 1);
+        if (state.player.invincibilityFrames === 90) playHit();
       }
     }
 
@@ -173,12 +224,17 @@ export function initGameLoop(
     }
 
     const bossEnemy = state.enemies.find((e) => e.type === 'boss');
-    if (bossEnemy && !bossEnemy.alive) {
-      state.victory = true;
-      onVictory();
+    if (bossEnemy && !bossEnemy.alive && !state.levelComplete) {
+      if (state.currentLevel >= 7) {
+        state.victory = true;
+        onVictory();
+      } else {
+        state.levelComplete = true;
+        state.levelCompleteTimer = 180;
+      }
     }
 
-    if (state.player.dead) {
+    if (state.player.dead && !state.levelComplete) {
       state.gameOver = true;
       onGameOver();
     }
@@ -206,7 +262,8 @@ export function initGameLoop(
       state.frame,
       state.isOnBeat,
       state.player.perfectHits,
-      state.diffMult
+      state.diffMult,
+      state.currentLevel
     );
 
     rafId = requestAnimationFrame(gameLoop);
