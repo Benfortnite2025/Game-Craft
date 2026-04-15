@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Chronos Resonance"
+version = "1.0.0"
+id = "artifacts/chronos-resonance"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18322
+
+[services.development]
+run = "pnpm --filter @workspace/chronos-resonance run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/chronos-resonance", "run", "build" ]
+publicDir = "artifacts/chronos-resonance/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18322"
+BASE_PATH = "/"
