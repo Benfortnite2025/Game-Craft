@@ -46,11 +46,11 @@ const BOSS_HP: Record<number, number> = {
   7: 500,
 };
 
-export function createEnemy(type: Enemy['type'], x: number, y: number, diffMult = 1, bossVariant = 1): Enemy {
+export function createEnemy(type: Enemy['type'], x: number, y: number, diffMult = 1, bossVariant = 1, levelNum = 1): Enemy {
   const base: Enemy = {
     id: enemyIdCounter++,
     type,
-    variant: type === 'boss' ? bossVariant : 0,
+    variant: type === 'boss' ? bossVariant : Math.min(levelNum - 1, 6),
     x, y,
     vx: 0, vy: 0,
     alive: true,

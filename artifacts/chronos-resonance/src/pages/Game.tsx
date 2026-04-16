@@ -24,6 +24,14 @@ export default function Game() {
     setScreen(s);
   }
 
+  const goToMenu = useCallback(() => {
+    if (gameRef.current) {
+      gameRef.current.stop();
+      gameRef.current = null;
+    }
+    setScreenBoth('menu');
+  }, []);
+
   const startGame = useCallback((level = 1, score = 0, perfectHits = 0) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -34,7 +42,6 @@ export default function Game() {
       gameRef.current.stop();
       gameRef.current = null;
     }
-
     cancelAnimationFrame(menuRafRef.current);
     if (beatClockStopRef.current) {
       beatClockStopRef.current();
@@ -49,8 +56,6 @@ export default function Game() {
         if (gameRef.current) {
           finalScoreRef.current = gameRef.current.state.player.score;
           finalPerfectHitsRef.current = gameRef.current.state.player.perfectHits;
-        }
-        if (gameRef.current) {
           gameRef.current.stop();
           gameRef.current = null;
         }
@@ -60,8 +65,6 @@ export default function Game() {
         if (gameRef.current) {
           finalScoreRef.current = gameRef.current.state.player.score;
           finalPerfectHitsRef.current = gameRef.current.state.player.perfectHits;
-        }
-        if (gameRef.current) {
           gameRef.current.stop();
           gameRef.current = null;
         }
@@ -81,14 +84,6 @@ export default function Game() {
     gameRef.current = loop;
   }, []);
 
-  const goToMenu = useCallback(() => {
-    if (gameRef.current) {
-      gameRef.current.stop();
-      gameRef.current = null;
-    }
-    setScreenBoth('menu');
-  }, []);
-
   const restartFromBeginning = useCallback(() => {
     startGame(1, 0, 0);
   }, [startGame]);
@@ -98,11 +93,12 @@ export default function Game() {
       const s = screenRef.current;
 
       if (s === 'menu') {
-        if (e.key === 'Enter') startGame(1, 0, 0);
+        if (e.key === 'Enter') { getAudioContext().resume(); startGame(1, 0, 0); }
         return;
       }
       if (s === 'gameover') {
         if (e.key === 'Enter' || e.key === 'r' || e.key === 'R') restartFromBeginning();
+        if (e.key === 'm' || e.key === 'M') goToMenu();
         return;
       }
       if (s === 'victory') {
@@ -113,9 +109,24 @@ export default function Game() {
 
       if (s === 'game' && gameRef.current) {
         const k = gameRef.current.keys;
+        const game = gameRef.current;
+
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          game.togglePause();
+          return;
+        }
+
+        if (game.state.paused) {
+          if (e.key === 'r' || e.key === 'R') restartFromBeginning();
+          if (e.key === 'm' || e.key === 'M') goToMenu();
+          return;
+        }
+
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') k.left = true;
         if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') k.right = true;
         if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+          e.preventDefault();
           k.up = true;
           k.jumpPressed = true;
         }
@@ -125,21 +136,22 @@ export default function Game() {
           k.attackPressed = true;
         }
         if (e.key === 'e' || e.key === 'E') {
-          k.grapple = true;
-          k.grapplePressed = true;
+          k.dash = true;
+          k.dashPressed = true;
         }
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
       if (screenRef.current !== 'game' || !gameRef.current) return;
+      if (gameRef.current.state.paused) return;
       const k = gameRef.current.keys;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') k.left = false;
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') k.right = false;
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') k.up = false;
       if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') k.down = false;
       if (e.key === 'f' || e.key === 'F') k.attack = false;
-      if (e.key === 'e' || e.key === 'E') k.grapple = false;
+      if (e.key === 'e' || e.key === 'E') k.dash = false;
     };
 
     window.addEventListener('keydown', handleKey);
@@ -153,7 +165,6 @@ export default function Game() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     function resizeCanvas() {
       if (!canvas) return;
       canvas.width = window.innerWidth;
@@ -167,7 +178,6 @@ export default function Game() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     if (screen === 'game') {
       cancelAnimationFrame(menuRafRef.current);
       return;
@@ -175,7 +185,6 @@ export default function Game() {
 
     const stopBeat = startBeatClock();
     beatClockStopRef.current = stopBeat;
-
     const removeBeat = onBeat((_beat) => {
       menuBeatRef.current = _beat;
       menuBeatPulseRef.current = 1.0;
@@ -185,19 +194,12 @@ export default function Game() {
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-
       menuFrameRef.current++;
       menuBeatPulseRef.current = Math.max(0, menuBeatPulseRef.current - 0.04);
-
       const s = screenRef.current;
-      if (s === 'menu') {
-        doRenderMenu(ctx, menuFrameRef.current, menuBeatRef.current, menuBeatPulseRef.current);
-      } else if (s === 'gameover') {
-        doRenderGameOver(ctx, finalScoreRef.current, menuFrameRef.current);
-      } else if (s === 'victory') {
-        doRenderVictory(ctx, finalScoreRef.current, finalPerfectHitsRef.current, menuFrameRef.current);
-      }
-
+      if (s === 'menu') doRenderMenu(ctx, menuFrameRef.current, menuBeatRef.current, menuBeatPulseRef.current);
+      else if (s === 'gameover') doRenderGameOver(ctx, finalScoreRef.current, menuFrameRef.current);
+      else if (s === 'victory') doRenderVictory(ctx, finalScoreRef.current, finalPerfectHitsRef.current, menuFrameRef.current);
       menuRafRef.current = requestAnimationFrame(menuLoop);
     }
 
@@ -224,11 +226,7 @@ export default function Game() {
       <canvas
         ref={canvasRef}
         data-testid="game-canvas"
-        style={{
-          display: 'block',
-          width: '100%',
-          height: '100%',
-        }}
+        style={{ display: 'block', width: '100%', height: '100%' }}
         onClick={() => {
           getAudioContext().resume();
           const s = screenRef.current;
@@ -237,24 +235,6 @@ export default function Game() {
           else if (s === 'victory') restartFromBeginning();
         }}
       />
-
-      {screen === 'menu' && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '20px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            color: 'rgba(0, 200, 255, 0.4)',
-            fontFamily: '"Share Tech Mono", monospace',
-            fontSize: '12px',
-            textAlign: 'center',
-            pointerEvents: 'none',
-          }}
-        >
-          Clique ou pressione ENTER para iniciar
-        </div>
-      )}
     </div>
   );
 }
