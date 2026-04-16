@@ -40,6 +40,7 @@ export interface GameState {
   levelCompleteTimer: number;
   paused: boolean;
   gameOverTimer: number;
+  killsThisLevel: number;
 }
 
 export { getHighScore, setHighScore } from './save';
@@ -72,6 +73,7 @@ export function createGameState(levelNum: number, score = 0, perfectHits = 0): G
     levelCompleteTimer: 0,
     paused: false,
     gameOverTimer: 0,
+    killsThisLevel: 0,
   };
 }
 
@@ -127,7 +129,7 @@ export function initGameLoop(
 
     if (state.paused) {
       renderGame(ctx, state.player, state.enemies, state.level, state.shards, state.camera, state.beat, state.beatPulse, state.frame, state.player.flowState);
-      renderHUD(ctx, state.player, state.beat, state.beatPulse, state.frame, state.isOnBeat, state.player.perfectHits, state.diffMult, state.currentLevel);
+      renderHUD(ctx, state.player, state.beat, state.beatPulse, state.frame, state.isOnBeat, state.player.perfectHits, state.diffMult, state.currentLevel, state.killsThisLevel);
       renderPauseScreen(ctx);
       rafId = requestAnimationFrame(gameLoop);
       return;
@@ -145,7 +147,7 @@ export function initGameLoop(
       state.levelCompleteTimer--;
       updateCamera(state.camera, state.player, canvas.width, canvas.height, state.level.width);
       renderGame(ctx, state.player, state.enemies, state.level, state.shards, state.camera, state.beat, state.beatPulse, state.frame, state.player.flowState);
-      renderHUD(ctx, state.player, state.beat, state.beatPulse, state.frame, state.isOnBeat, state.player.perfectHits, state.diffMult, state.currentLevel);
+      renderHUD(ctx, state.player, state.beat, state.beatPulse, state.frame, state.isOnBeat, state.player.perfectHits, state.diffMult, state.currentLevel, state.killsThisLevel);
       renderLevelComplete(ctx, state.currentLevel, state.player.score, state.frame);
       if (state.levelCompleteTimer <= 0) {
         const nextLevel = state.currentLevel + 1;
@@ -160,7 +162,7 @@ export function initGameLoop(
       state.gameOverTimer++;
       updateCamera(state.camera, state.player, canvas.width, canvas.height, state.level.width);
       renderGame(ctx, state.player, state.enemies, state.level, state.shards, state.camera, state.beat, state.beatPulse, state.frame, state.player.flowState);
-      renderHUD(ctx, state.player, state.beat, state.beatPulse, state.frame, state.isOnBeat, state.player.perfectHits, state.diffMult, state.currentLevel);
+      renderHUD(ctx, state.player, state.beat, state.beatPulse, state.frame, state.isOnBeat, state.player.perfectHits, state.diffMult, state.currentLevel, state.killsThisLevel);
       if (state.gameOverTimer > 90) { onGameOver(); return; }
       rafId = requestAnimationFrame(gameLoop);
       return;
@@ -201,6 +203,7 @@ export function initGameLoop(
             playEnemyDeath();
             state.player.score += enemy.type === 'boss' ? 500 * state.currentLevel : enemy.type === 'blade' ? 200 : 100;
             state.player.resonanceMeter = Math.min(100, state.player.resonanceMeter + 20);
+            state.killsThisLevel++;
           }
           justAttacked = true;
         }
@@ -257,7 +260,7 @@ export function initGameLoop(
     updateCamera(state.camera, state.player, canvas.width, canvas.height, state.level.width);
 
     renderGame(ctx, state.player, state.enemies, state.level, state.shards, state.camera, state.beat, state.beatPulse, state.frame, state.player.flowState);
-    renderHUD(ctx, state.player, state.beat, state.beatPulse, state.frame, state.isOnBeat, state.player.perfectHits, state.diffMult, state.currentLevel);
+    renderHUD(ctx, state.player, state.beat, state.beatPulse, state.frame, state.isOnBeat, state.player.perfectHits, state.diffMult, state.currentLevel, state.killsThisLevel);
 
     rafId = requestAnimationFrame(gameLoop);
   }
